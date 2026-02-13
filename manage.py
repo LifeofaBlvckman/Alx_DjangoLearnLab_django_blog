@@ -3,16 +3,9 @@
 import os
 import sys
 
-<<<<<<< HEAD
-
 def main():
     """Run administrative tasks."""
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'django_blog.settings')
-=======
-def main():
-    """Run administrative tasks."""
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'django_api_project.settings')
->>>>>>> 18413125ea604a3bdb52fac7d70da0bf40c6e6cb
     try:
         from django.core.management import execute_from_command_line
     except ImportError as exc:
@@ -23,9 +16,5 @@ def main():
         ) from exc
     execute_from_command_line(sys.argv)
 
-<<<<<<< HEAD
-
-=======
->>>>>>> 18413125ea604a3bdb52fac7d70da0bf40c6e6cb
 if __name__ == '__main__':
     main()

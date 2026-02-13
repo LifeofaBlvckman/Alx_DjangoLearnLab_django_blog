@@ -1,0 +1,144 @@
+"""
+Views for the API application.
+Custom views using Django REST Framework generic views.
+"""
+
+from rest_framework import generics, permissions, status
+from rest_framework.response import Response
+from rest_framework.decorators import api_view, permission_classes
+from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import ValidationError
+from .models import Book, Author
+from .serializers import BookSerializer, AuthorSerializer
+
+@api_view(['GET'])
+@permission_classes([permissions.AllowAny])
+def api_root(request):
+    return Response({
+        'message': 'Advanced API Project',
+        'endpoints': {
+            'books': request.build_absolute_uri('books/'),
+            'books_create': request.build_absolute_uri('books/create/'),
+            'books_update': request.build_absolute_uri('books/update/'),
+            'books_delete': request.build_absolute_uri('books/delete/'),
+        }
+    })
+
+# 1. ListView - for retrieving all books
+class ListView(generics.ListAPIView):
+    queryset = Book.objects.all()
+    serializer_class = BookSerializer
+    permission_classes = [permissions.AllowAny]
+
+# 2. DetailView - for retrieving a single book by ID
+class DetailView(generics.RetrieveAPIView):
+    queryset = Book.objects.all()
+    serializer_class = BookSerializer
+    permission_classes = [permissions.AllowAny]
+
+# 3. CreateView - for adding a new book
+class CreateView(generics.CreateAPIView):
+    queryset = Book.objects.all()
+    serializer_class = BookSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        return Response(
+            {'message': 'Book created', 'book': serializer.data},
+            status=status.HTTP_201_CREATED
+        )
+
+# 4. UpdateView - for modifying an existing book (book ID in request data)
+class UpdateView(generics.UpdateAPIView):
+    """
+    UpdateView for /books/update/ - expects book ID in request data
+    Example: PUT /api/books/update/ with {"id": 1, "title": "Updated Title"}
+    """
+    queryset = Book.objects.all()
+    serializer_class = BookSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_object(self):
+        # Get book ID from request data (not from URL)
+        book_id = self.request.data.get('id')
+        if not book_id:
+            raise ValidationError({'id': 'Book ID is required in request data'})
+        
+        try:
+            book_id = int(book_id)
+        except (ValueError, TypeError):
+            raise ValidationError({'id': 'Book ID must be a number'})
+        
+        return get_object_or_404(Book, id=book_id)
+    
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop('partial', False)
+        instance = self.get_object()
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        
+        return Response(
+            {
+                'message': 'Book updated successfully',
+                'book': serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+# 5. DeleteView - for removing a book (book ID in request data)
+class DeleteView(generics.DestroyAPIView):
+    """
+    DeleteView for /books/delete/ - expects book ID in request data
+    Example: DELETE /api/books/delete/ with {"id": 1}
+    """
+    queryset = Book.objects.all()
+    serializer_class = BookSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_object(self):
+        # Get book ID from request data (not from URL)
+        book_id = self.request.data.get('id')
+        if not book_id:
+            raise ValidationError({'id': 'Book ID is required in request data'})
+        
+        try:
+            book_id = int(book_id)
+        except (ValueError, TypeError):
+            raise ValidationError({'id': 'Book ID must be a number'})
+        
+        return get_object_or_404(Book, id=book_id)
+    
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        book_title = instance.title
+        self.perform_destroy(instance)
+        
+        return Response(
+            {
+                'message': f'Book "{book_title}" deleted successfully'
+            },
+            status=status.HTTP_204_NO_CONTENT
+        )
+
+# Author views
+class AuthorListCreate(generics.ListCreateAPIView):
+    queryset = Author.objects.all()
+    serializer_class = AuthorSerializer
+    
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [permissions.AllowAny()]
+        return [permissions.IsAuthenticated()]
+
+class AuthorDetail(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Author.objects.all()
+    serializer_class = AuthorSerializer
+    
+    def get_permissions(self):
+        if self.request.method == 'GET':
+            return [permissions.AllowAny()]
+        return [permissions.IsAuthenticated()]
